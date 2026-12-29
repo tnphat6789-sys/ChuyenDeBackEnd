@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ErgoSpace — Nội Thất Bàn Ghế Văn Phòng</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#store" class="brand" data-nav="store">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 10h16v3H4z" />
+            <path d="M6 13v7M18 13v7M8 10V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v5" />
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>ErgoSpace</strong>
+          <small>Bàn Ghế Văn Phòng</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Điều hướng chính">
+        <button type="button" class="nav-btn active" data-tab="store">Cửa hàng</button>
+        <button type="button" class="nav-btn" data-tab="suggest">Gợi ý không gian</button>
+        <button type="button" class="nav-btn hidden" id="navOrdersBtn" data-tab="orders">Đơn hàng</button>
+        <button type="button" class="nav-btn hidden" id="navAdminBtn" data-tab="admin">Quản trị</button>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="openCartBtn" title="Giỏ hàng">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="9" cy="20" r="1.5" />
+            <circle cx="18" cy="20" r="1.5" />
+            <path d="M2 3h3l2.4 12.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6" />
+          </svg>
+          <span class="badge" id="cartBadge">0</span>
+        </button>
+
+        <div id="guestActions" class="auth-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="openLoginBtn">Đăng nhập</button>
+          <button type="button" class="btn btn-primary btn-sm" id="openRegisterBtn">Đăng ký</button>
+        </div>
+
+        <div id="userMenu" class="user-menu hidden">
+          <button type="button" class="user-pill" id="openProfileBtn">
+            <span class="user-avatar" id="headerAvatar">U</span>
+            <span class="user-name" id="headerUserName">Tài khoản</span>
+          </button>
+          <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Đăng xuất</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-wrap">
+    <!-- TAB 1: STOREFRONT -->
+    <section id="tab-store" class="tab-section active">
+      <!-- Hero -->
+      <div class="hero">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow">Giải pháp nội thất công thái học</span>
+            <h1>Không gian làm việc chuẩn mực, tối ưu từng centimet.</h1>
+            <p>
+              Khám phá bộ sưu tập bàn nâng hạ thông minh, ghế công thái học và bàn họp hiện đại.
+              Tìm nhanh sản phẩm khớp kích thước phòng và ngân sách của bạn.
+            </p>
+            <div class="hero-cta">
+              <button type="button" class="btn btn-primary" id="heroExploreBtn">Khám phá sản phẩm</button>
+              <button type="button" class="btn btn-outline" id="heroSuggestBtn">Tìm theo không gian &amp; ngân sách</button>
+            </div>
+          </div>
+          <div class="hero-metrics">
+            <div class="metric-card">
+              <span class="metric-val" id="heroProductCount">30+</span>
+              <span class="metric-label">Mẫu bàn ghế văn phòng</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-val" id="heroBrandCount">6</span>
+              <span class="metric-label">Thương hiệu uy tín</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-val">12–60</span>
+              <span class="metric-label">Tháng bảo hành chính hãng</span>
+            </div>
+            <div class="metric-card accent">
+              <span class="metric-val">D×R×C</span>
+              <span class="metric-label">Thông số chuẩn từng cm</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Quick Pills -->
+      <div class="container section-block">
+        <div class="category-pills" id="categoryPills">
+          <button type="button" class="pill active" data-cat="">Tất cả sản phẩm</button>
+        </div>
+
+        <!-- Filter Bar -->
+        <form id="filterForm" class="filter-panel">
+          <div class="filter-row">
+            <div class="field search-field">
+              <label for="fSearch">Tìm kiếm</label>
+              <input type="text" id="fSearch" placeholder="Tên bàn, ghế, mô tả..." />
+            </div>
+            <div class="field">
+              <label for="fBrand">Thương hiệu</label>
+              <select id="fBrand"><option value="">Tất cả</option></select>
+            </div>
+            <div class="field">
+              <label for="fMaterial">Chất liệu</label>
+              <select id="fMaterial"><option value="">Tất cả</option></select>
+            </div>
+            <div class="field">
+              <label for="fColor">Màu sắc</label>
+              <select id="fColor"><option value="">Tất cả</option></select>
+            </div>
+            <div class="field">
+              <label for="fSort">Sắp xếp</label>
+              <select id="fSort">
+                <option value="-createdAt">Mới nhất</option>
+                <option value="-noi_bat">Nổi bật trước</option>
+                <option value="gia">Giá tăng dần</option>
+                <option value="-gia">Giá giảm dần</option>
+                <option value="-diem_danh_gia_tb">Đánh giá cao nhất</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-row filter-row-secondary">
+            <div class="field">
+              <label for="fGiaMin">Giá từ (VNĐ)</label>
+              <input type="number" id="fGiaMin" min="0" step="100000" placeholder="VD: 1000000" />
+            </div>
+            <div class="field">
+              <label for="fGiaMax">Giá đến (VNĐ)</label>
+              <input type="number" id="fGiaMax" min="0" step="100000" placeholder="VD: 10000000" />
+            </div>
+            <div class="field">
+              <label for="fTaiTrongMin">Tải trọng tối thiểu (kg)</label>
+              <input type="number" id="fTaiTrongMin" min="0" step="10" placeholder="VD: 120" />
+            </div>
+            <div class="field">
+              <label for="fAdjustable">Điều chỉnh độ cao</label>
+              <select id="fAdjustable">
+                <option value="">Tất cả</option>
+                <option value="true">Có điều chỉnh</option>
+                <option value="false">Cố định</option>
+              </select>
+            </div>
+            <div class="filter-btns">
+              <button type="submit" class="btn btn-primary">Lọc</button>
+              <button type="button" class="btn btn-ghost" id="resetFilterBtn">Đặt lại</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Product Toolbar & Grid -->
+        <div class="toolbar">
+          <p class="result-summary" id="productSummary">Đang tải sản phẩm...</p>
+        </div>
+
+        <div id="productGrid" class="product-grid"></div>
+        <div id="paginationBar" class="pagination"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TOPIC 06 SPACE & BUDGET SUGGESTER -->
+    <section id="tab-suggest" class="tab-section">
+      <div class="container section-block">
+        <div class="section-header">
+          <span class="eyebrow">Tư vấn chọn sản phẩm thông minh</span>
+          <h2>Gợi ý bàn ghế theo không gian &amp; ngân sách</h2>
+          <p>Nhập diện tích vị trí đặt và ngân sách tối đa — hệ thống tự động tìm mẫu vừa vặn và tính tỷ lệ sử dụng diện tích &amp; ngân sách.</p>
+        </div>
+
+        <form id="suggestForm" class="card suggest-form">
+          <div class="form-grid-4">
+            <div class="field">
+              <label for="sMaxLen">Chiều dài tối đa (cm)</label>
+              <input type="number" id="sMaxLen" min="10" placeholder="VD: 140" value="140" />
+            </div>
+            <div class="field">
+              <label for="sMaxWid">Chiều rộng tối đa (cm)</label>
+              <input type="number" id="sMaxWid" min="10" placeholder="VD: 75" value="75" />
+            </div>
+            <div class="field">
+              <label for="sMaxHei">Chiều cao tối đa (cm)</label>
+              <input type="number" id="sMaxHei" min="10" placeholder="VD: 130" />
+            </div>
+            <div class="field">
+              <label for="sBudget">Ngân sách tối đa (VNĐ)</label>
+              <input type="number" id="sBudget" min="0" step="100000" placeholder="VD: 5000000" value="5000000" />
+            </div>
+            <div class="field">
+              <label for="sCategory">Danh mục</label>
+              <select id="sCategory"><option value="">Tất cả</option></select>
+            </div>
+            <div class="field">
+              <label for="sMaterial">Chất liệu</label>
+              <select id="sMaterial"><option value="">Tất cả</option></select>
+            </div>
+            <div class="field">
+              <label for="sAdjustable">Điều chỉnh độ cao</label>
+              <select id="sAdjustable">
+                <option value="">Tất cả</option>
+                <option value="true">Có điều chỉnh</option>
+                <option value="false">Cố định</option>
+              </select>
+            </div>
+            <div class="field align-end">
+              <button type="submit" class="btn btn-primary btn-full">Tìm gợi ý phù hợp</button>
+            </div>
+          </div>
+        </form>
+
+        <p class="result-summary" id="suggestSummary"></p>
+        <div id="suggestGrid" class="product-grid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MY ORDERS -->
+    <section id="tab-orders" class="tab-section">
+      <div class="container section-block">
+        <div class="section-header-inline">
+          <div>
+            <h2>Đơn hàng của tôi</h2>
+            <p>Theo dõi trạng thái xử lý và lịch sử mua hàng của bạn.</p>
+          </div>
+          <select id="myOrderStatusFilter" class="compact-select">
+            <option value="">Tất cả trạng thái</option>
+            <option value="cho_xac_nhan">Chờ xác nhận</option>
+            <option value="da_xac_nhan">Đã xác nhận</option>
+            <option value="dang_giao">Đang giao</option>
+            <option value="hoan_thanh">Hoàn thành</option>
+            <option value="da_huy">Đã hủy</option>
+          </select>
+        </div>
+        <div id="myOrdersList" class="orders-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN PANEL -->
+    <section id="tab-admin" class="tab-section">
+      <div class="container section-block">
+        <div class="section-header-inline">
+          <div>
+            <span class="eyebrow">Bảng điều khiển quản trị</span>
+            <h2>Quản lý hệ thống bán bàn ghế</h2>
+          </div>
+          <div class="admin-subnav" id="adminSubnav">
+            <button type="button" class="pill active" data-admin-tab="stats">Thống kê</button>
+            <button type="button" class="pill" data-admin-tab="products">Sản phẩm</button>
+            <button type="button" class="pill" data-admin-tab="orders">Đơn hàng</button>
+            <button type="button" class="pill" data-admin-tab="catalog">Danh mục &amp; Thuộc tính</button>
+            <button type="button" class="pill" data-admin-tab="users">Người dùng</button>
+          </div>
+        </div>
+
+        <!-- Admin Stats -->
+        <div id="admin-stats" class="admin-pane active">
+          <div id="adminKpis" class="kpi-grid"></div>
+          <div class="charts-grid">
+            <div class="card chart-card">
+              <h3>Sản phẩm theo danh mục</h3>
+              <div id="chartCategory" class="bar-chart"></div>
+            </div>
+            <div class="card chart-card">
+              <h3>Sản phẩm theo chất liệu</h3>
+              <div id="chartMaterial" class="bar-chart"></div>
+            </div>
+            <div class="card chart-card">
+              <h3>Đơn hàng theo trạng thái</h3>
+              <div id="chartOrderStatus" class="bar-chart"></div>
+            </div>
+            <div class="card chart-card">
+              <h3>Doanh thu hoàn thành theo tháng</h3>
+              <div id="chartMonthlyRevenue" class="bar-chart"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Products -->
+        <div id="admin-products" class="admin-pane">
+          <div class="pane-toolbar">
+            <input type="text" id="adminProdSearch" placeholder="Tìm sản phẩm..." />
+            <button type="button" class="btn btn-primary" id="openNewProductBtn">+ Thêm sản phẩm</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Sản phẩm</th>
+                  <th>Danh mục / Chất liệu</th>
+                  <th>Giá bán</th>
+                  <th>Tồn kho</th>
+                  <th>Nổi bật</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="adminProductsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Orders -->
+        <div id="admin-orders" class="admin-pane">
+          <div class="pane-toolbar">
+            <input type="text" id="adminOrderSearch" placeholder="Tìm mã đơn, tên hoặc SĐT..." />
+            <select id="adminOrderStatus">
+              <option value="">Tất cả trạng thái</option>
+              <option value="cho_xac_nhan">Chờ xác nhận</option>
+              <option value="da_xac_nhan">Đã xác nhận</option>
+              <option value="dang_giao">Đang giao</option>
+              <option value="hoan_thanh">Hoàn thành</option>
+              <option value="da_huy">Đã hủy</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Mã đơn</th>
+                  <th>Khách hàng</th>
+                  <th>Sản phẩm</th>
+                  <th>Tổng tiền</th>
+                  <th>Thanh toán</th>
+                  <th>Trạng thái</th>
+                  <th>Cập nhật</th>
+                </tr>
+              </thead>
+              <tbody id="adminOrdersBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Admin Catalog (Categories, Brands, Materials, Colors) -->
+        <div id="admin-catalog" class="admin-pane">
+          <div class="catalog-grid">
+            <div class="card">
+              <div class="pane-toolbar">
+                <h3>Danh mục sản phẩm</h3>
+                <button type="button" class="btn btn-sm btn-primary" data-add-attr="danh-muc">+ Thêm</button>
+              </div>
+              <div id="attrList-danh-muc" class="attr-list"></div>
+            </div>
+            <div class="card">
+              <div class="pane-toolbar">
+                <h3>Thương hiệu</h3>
+                <button type="button" class="btn btn-sm btn-primary" data-add-attr="thuong-hieu">+ Thêm</button>
+              </div>
+              <div id="attrList-thuong-hieu" class="attr-list"></div>
+            </div>
+            <div class="card">
+              <div class="pane-toolbar">
+                <h3>Chất liệu</h3>
+                <button type="button" class="btn btn-sm btn-primary" data-add-attr="chat-lieu">+ Thêm</button>
+              </div>
+              <div id="attrList-chat-lieu" class="attr-list"></div>
+            </div>
+            <div class="card">
+              <div class="pane-toolbar">
+                <h3>Màu sắc</h3>
+                <button type="button" class="btn btn-sm btn-primary" data-add-attr="mau-sac">+ Thêm</button>
+              </div>
+              <div id="attrList-mau-sac" class="attr-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Users -->
+        <div id="admin-users" class="admin-pane">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Họ tên</th>
+                  <th>Email / SĐT</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cart Slide-Over Drawer -->
+  <div id="cartOverlay" class="drawer-overlay hidden"></div>
+  <aside id="cartDrawer" class="drawer hidden" aria-label="Giỏ hàng">
+    <div class="drawer-header">
+      <h3>Giỏ hàng của bạn</h3>
+      <button type="button" class="close-btn" id="closeCartBtn" aria-label="Đóng">✕</button>
+    </div>
+    <div id="cartBody" class="drawer-body"></div>
+    <div id="cartFooter" class="drawer-footer"></div>
+  </aside>
+
+  <!-- Product Detail Modal -->
+  <div id="productModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="productModal"></div>
+    <div class="modal-dialog modal-lg">
+      <button type="button" class="close-btn modal-close" data-close-modal="productModal">✕</button>
+      <div id="productModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="authModal"></div>
+    <div class="modal-dialog modal-sm">
+      <button type="button" class="close-btn modal-close" data-close-modal="authModal">✕</button>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabLoginBtn">Đăng nhập</button>
+        <button type="button" class="auth-tab" id="tabRegisterBtn">Đăng ký</button>
+      </div>
+
+      <form id="loginForm" class="stack-form">
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input type="email" id="loginEmail" required placeholder="email@example.com" />
+        </div>
+        <div class="field">
+          <label for="loginPass">Mật khẩu</label>
+          <input type="password" id="loginPass" required placeholder="••••••" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Đăng nhập</button>
+
+        <div class="demo-box">
+          <small>Tài khoản dùng thử nhanh:</small>
+          <div class="demo-btns">
+            <button type="button" class="btn btn-outline btn-sm" id="fillCustomerDemo">Khách hàng</button>
+            <button type="button" class="btn btn-outline btn-sm" id="fillAdminDemo">Admin</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="registerForm" class="stack-form hidden">
+        <div class="field">
+          <label for="regName">Họ và tên *</label>
+          <input type="text" id="regName" required placeholder="Nguyễn Văn A" />
+        </div>
+        <div class="field">
+          <label for="regEmail">Email *</label>
+          <input type="email" id="regEmail" required placeholder="email@example.com" />
+        </div>
+        <div class="field">
+          <label for="regPass">Mật khẩu (tối thiểu 6 ký tự) *</label>
+          <input type="password" id="regPass" required minlength="6" placeholder="••••••" />
+        </div>
+        <div class="field">
+          <label for="regPhone">Số điện thoại</label>
+          <input type="text" id="regPhone" placeholder="0901234567" />
+        </div>
+        <div class="field">
+          <label for="regAddress">Địa chỉ</label>
+          <input type="text" id="regAddress" placeholder="Quận 1, TP.HCM" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Tạo tài khoản</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Profile Modal -->
+  <div id="profileModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="profileModal"></div>
+    <div class="modal-dialog modal-md">
+      <button type="button" class="close-btn modal-close" data-close-modal="profileModal">✕</button>
+      <h3>Thông tin cá nhân</h3>
+      <div class="profile-avatar-row">
+        <div id="profileAvatarPreview" class="profile-avatar-lg">U</div>
+        <form id="avatarForm" class="inline-upload">
+          <input type="file" id="avatarInput" accept="image/*" />
+          <button type="submit" class="btn btn-outline btn-sm">Tải ảnh đại diện</button>
+        </form>
+      </div>
+      <form id="profileForm" class="stack-form">
+        <div class="field">
+          <label for="profName">Họ tên</label>
+          <input type="text" id="profName" required />
+        </div>
+        <div class="field">
+          <label for="profPhone">Số điện thoại</label>
+          <input type="text" id="profPhone" />
+        </div>
+        <div class="field">
+          <label for="profAddress">Địa chỉ giao hàng</label>
+          <input type="text" id="profAddress" />
+        </div>
+        <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
+      </form>
+      <hr class="divider" />
+      <h4>Đổi mật khẩu</h4>
+      <form id="changePasswordForm" class="stack-form">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="oldPass">Mật khẩu cũ</label>
+            <input type="password" id="oldPass" required />
+          </div>
+          <div class="field">
+            <label for="newPass">Mật khẩu mới</label>
+            <input type="password" id="newPass" required minlength="6" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-outline">Đổi mật khẩu</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Product Modal -->
+  <div id="adminProductModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="adminProductModal"></div>
+    <div class="modal-dialog modal-lg">
+      <button type="button" class="close-btn modal-close" data-close-modal="adminProductModal">✕</button>
+      <h3 id="adminProductModalTitle">Thêm sản phẩm</h3>
+      <form id="adminProductForm" class="stack-form">
+        <input type="hidden" id="apId" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="apTen">Tên sản phẩm *</label>
+            <input type="text" id="apTen" required />
+          </div>
+          <div class="field">
+            <label for="apDanhMuc">Danh mục *</label>
+            <select id="apDanhMuc" required></select>
+          </div>
+          <div class="field">
+            <label for="apThuongHieu">Thương hiệu *</label>
+            <select id="apThuongHieu" required></select>
+          </div>
+          <div class="field">
+            <label for="apChatLieu">Chất liệu *</label>
+            <select id="apChatLieu" required></select>
+          </div>
+          <div class="field">
+            <label for="apGia">Giá gốc (VNĐ) *</label>
+            <input type="number" id="apGia" min="0" required />
+          </div>
+          <div class="field">
+            <label for="apGiaKm">Giá khuyến mãi (VNĐ)</label>
+            <input type="number" id="apGiaKm" min="0" />
+          </div>
+          <div class="field">
+            <label for="apTon">Số lượng tồn *</label>
+            <input type="number" id="apTon" min="0" value="10" required />
+          </div>
+          <div class="field">
+            <label for="apBaoHanh">Bảo hành (tháng)</label>
+            <input type="number" id="apBaoHanh" min="0" value="12" />
+          </div>
+          <div class="field">
+            <label for="apDai">Chiều dài (cm) *</label>
+            <input type="number" id="apDai" min="1" required />
+          </div>
+          <div class="field">
+            <label for="apRong">Chiều rộng (cm) *</label>
+            <input type="number" id="apRong" min="1" required />
+          </div>
+          <div class="field">
+            <label for="apCao">Chiều cao (cm) *</label>
+            <input type="number" id="apCao" min="1" required />
+          </div>
+          <div class="field">
+            <label for="apTaiTrong">Tải trọng (kg)</label>
+            <input type="number" id="apTaiTrong" min="0" value="120" />
+          </div>
+        </div>
+        <div class="field">
+          <label>Màu sắc hỗ trợ</label>
+          <div id="apColorsWrap" class="checkbox-pills"></div>
+        </div>
+        <div class="checkbox-row">
+          <label><input type="checkbox" id="apDieuChinh" /> Có điều chỉnh độ cao</label>
+          <label><input type="checkbox" id="apNoiBat" /> Sản phẩm nổi bật</label>
+        </div>
+        <div class="field">
+          <label for="apMoTa">Mô tả</label>
+          <textarea id="apMoTa" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label for="apImages">Upload hình ảnh (tùy chọn, tối đa 5 ảnh)</label>
+          <input type="file" id="apImages" accept="image/*" multiple />
+        </div>
+        <button type="submit" class="btn btn-primary">Lưu sản phẩm</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Attribute Modal -->
+  <div id="attrModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="attrModal"></div>
+    <div class="modal-dialog modal-sm">
+      <button type="button" class="close-btn modal-close" data-close-modal="attrModal">✕</button>
+      <h3 id="attrModalTitle">Thêm thuộc tính</h3>
+      <form id="attrForm" class="stack-form">
+        <input type="hidden" id="attrType" />
+        <div class="field">
+          <label for="attrTen">Tên *</label>
+          <input type="text" id="attrTen" required />
+        </div>
+        <div class="field" id="attrColorHexWrap">
+          <label for="attrMaMau">Mã màu (Hex)</label>
+          <input type="color" id="attrMaMau" value="#1E293B" />
+        </div>
+        <div class="field" id="attrCountryWrap">
+          <label for="attrQuocGia">Quốc gia</label>
+          <input type="text" id="attrQuocGia" placeholder="Việt Nam" />
+        </div>
+        <div class="field" id="attrWarrantyWrap">
+          <label for="attrBaoHanh">Chính sách bảo hành</label>
+          <input type="text" id="attrBaoHanh" placeholder="Bảo hành 24 tháng..." />
+        </div>
+        <div class="field" id="attrDescWrap">
+          <label for="attrMoTa">Mô tả</label>
+          <textarea id="attrMoTa" rows="2"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Lưu</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>ErgoSpace</strong> — Chuyên nội thất bàn ghế văn phòng &amp; công thái học</p>
+      <div class="footer-links">
+        <span>Hotline: 1900 6868</span>
+        <span>Bảo hành chính hãng 12–60 tháng</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
