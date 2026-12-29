@@ -10,6 +10,13 @@ const {
 } = require('../errors/AppError');
 
 const VALID_STATUSES = ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'hoan_thanh', 'da_huy'];
+const ALLOWED_TRANSITIONS = {
+  cho_xac_nhan: ['da_xac_nhan', 'dang_giao', 'hoan_thanh', 'da_huy'],
+  da_xac_nhan: ['dang_giao', 'hoan_thanh', 'da_huy'],
+  dang_giao: ['hoan_thanh', 'da_huy'],
+  hoan_thanh: [],
+  da_huy: [],
+};
 
 /**
  * Hoàn trả tồn kho cho các sản phẩm trong đơn hàng bị hủy.
@@ -202,7 +209,8 @@ exports.getOrderById = asyncHandler(async (req, res) => {
 
   const order = await DonHang.findById(id)
     .populate('id_user', '_id ho_ten email')
-    .populate('chi_tiet_don_hang.id_san_pham', '_id ten hinh_anh');
+    .populate('chi_tiet_don_hang.id_san_pham', '_id ten hinh_anh')
+    .populate('chi_tiet_don_hang.id_mau_sac', '_id ten ma_mau');
 
   if (!order) throw new NotFoundError(`Không tìm thấy đơn hàng với ID ${id}`);
 
@@ -226,11 +234,31 @@ exports.updateOrderStatus = asyncHandler(async (req, res) => {
   const order = await DonHang.findById(id);
   if (!order) throw new NotFoundError(`Không tìm thấy đơn hàng với ID ${id}`);
 
-  if (order.trang_thai === 'da_huy' && trang_thai !== 'da_huy') {
+  if (order.trang_thai === trang_thai) {
+    return res.json({
+      success: true,
+      message: 'Trạng thái đơn hàng không thay đổi',
+      email_sent: false,
+      data: order,
+    });
+  }
+
+  if (order.trang_thai === 'da_huy') {
     throw new BadRequestError('Đơn hàng đã hủy không thể khôi phục trạng thái');
   }
 
-  if (order.trang_thai !== 'da_huy' && trang_thai === 'da_huy') {
+  if (order.trang_thai === 'hoan_thanh') {
+    throw new BadRequestError('Đơn hàng đã hoàn thành không thể đổi trạng thái');
+  }
+
+  const allowedNext = ALLOWED_TRANSITIONS[order.trang_thai] || [];
+  if (!allowedNext.includes(trang_thai)) {
+    throw new BadRequestError(
+      `Không thể chuyển trạng thái từ "${order.trang_thai}" sang "${trang_thai}"`
+    );
+  }
+
+  if (trang_thai === 'da_huy') {
     await restoreStockForOrder(order);
   }
 

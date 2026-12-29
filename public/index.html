@@ -259,6 +259,7 @@
             <button type="button" class="pill" data-admin-tab="products">Sản phẩm</button>
             <button type="button" class="pill" data-admin-tab="orders">Đơn hàng</button>
             <button type="button" class="pill" data-admin-tab="catalog">Danh mục &amp; Thuộc tính</button>
+            <button type="button" class="pill" data-admin-tab="reviews">Đánh giá</button>
             <button type="button" class="pill" data-admin-tab="users">Người dùng</button>
           </div>
         </div>
@@ -268,7 +269,13 @@
           <div id="adminKpis" class="kpi-grid"></div>
           <div class="charts-grid">
             <div class="card chart-card">
-              <h3>Sản phẩm theo danh mục</h3>
+              <div class="chart-card-head">
+                <h3 id="chartGroupTitle">Sản phẩm theo danh mục</h3>
+                <select id="statsGroupBy" class="mini-select" aria-label="Nhóm theo">
+                  <option value="danh_muc">Danh mục</option>
+                  <option value="thuong_hieu">Thương hiệu</option>
+                </select>
+              </div>
               <div id="chartCategory" class="bar-chart"></div>
             </div>
             <div class="card chart-card">
@@ -280,7 +287,15 @@
               <div id="chartOrderStatus" class="bar-chart"></div>
             </div>
             <div class="card chart-card">
-              <h3>Doanh thu hoàn thành theo tháng</h3>
+              <div class="chart-card-head">
+                <h3>Doanh thu hoàn thành theo tháng</h3>
+                <select id="statsYear" class="mini-select" aria-label="Lọc theo năm">
+                  <option value="">Tất cả năm</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                </select>
+              </div>
               <div id="chartMonthlyRevenue" class="bar-chart"></div>
             </div>
           </div>
@@ -288,19 +303,35 @@
 
         <!-- Admin Products -->
         <div id="admin-products" class="admin-pane">
-          <div class="pane-toolbar">
+          <div class="pane-toolbar admin-filter-bar">
             <input type="text" id="adminProdSearch" placeholder="Tìm sản phẩm..." />
+            <select id="adminProdCat"><option value="">Tất cả danh mục</option></select>
+            <select id="adminProdBrand"><option value="">Tất cả thương hiệu</option></select>
+            <select id="adminProdMat"><option value="">Tất cả chất liệu</option></select>
+            <select id="adminProdStatus">
+              <option value="">Mọi trạng thái</option>
+              <option value="true">Đang hiện</option>
+              <option value="false">Đang ẩn</option>
+            </select>
+            <select id="adminProdSort">
+              <option value="-createdAt">Mới nhất</option>
+              <option value="so_luong_ton">Tồn kho ít nhất</option>
+              <option value="-so_luong_ton">Tồn kho nhiều nhất</option>
+              <option value="gia">Giá tăng dần</option>
+              <option value="-gia">Giá giảm dần</option>
+              <option value="-diem_danh_gia_tb">Đánh giá cao nhất</option>
+            </select>
             <button type="button" class="btn btn-primary" id="openNewProductBtn">+ Thêm sản phẩm</button>
           </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>ID</th>
                   <th>Sản phẩm</th>
                   <th>Danh mục / Chất liệu</th>
                   <th>Giá bán</th>
                   <th>Tồn kho</th>
+                  <th>Hiển thị</th>
                   <th>Nổi bật</th>
                   <th>Thao tác</th>
                 </tr>
@@ -308,11 +339,12 @@
               <tbody id="adminProductsBody"></tbody>
             </table>
           </div>
+          <div id="adminProductsPagination" class="pagination"></div>
         </div>
 
         <!-- Admin Orders -->
         <div id="admin-orders" class="admin-pane">
-          <div class="pane-toolbar">
+          <div class="pane-toolbar admin-filter-bar">
             <input type="text" id="adminOrderSearch" placeholder="Tìm mã đơn, tên hoặc SĐT..." />
             <select id="adminOrderStatus">
               <option value="">Tất cả trạng thái</option>
@@ -321,6 +353,12 @@
               <option value="dang_giao">Đang giao</option>
               <option value="hoan_thanh">Hoàn thành</option>
               <option value="da_huy">Đã hủy</option>
+            </select>
+            <select id="adminOrderSort">
+              <option value="-ngay_dat">Mới nhất</option>
+              <option value="ngay_dat">Cũ nhất</option>
+              <option value="-tong_tien">Giá trị cao nhất</option>
+              <option value="tong_tien">Giá trị thấp nhất</option>
             </select>
           </div>
           <div class="table-wrap">
@@ -333,16 +371,25 @@
                   <th>Tổng tiền</th>
                   <th>Thanh toán</th>
                   <th>Trạng thái</th>
-                  <th>Cập nhật</th>
+                  <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody id="adminOrdersBody"></tbody>
             </table>
           </div>
+          <div id="adminOrdersPagination" class="pagination"></div>
         </div>
 
         <!-- Admin Catalog (Categories, Brands, Materials, Colors) -->
         <div id="admin-catalog" class="admin-pane">
+          <div class="pane-toolbar admin-filter-bar">
+            <input type="text" id="adminCatalogSearch" placeholder="Tìm tên danh mục, thương hiệu, chất liệu, màu..." />
+            <select id="adminCatalogStatus">
+              <option value="">Mọi trạng thái</option>
+              <option value="true">Đang hiện</option>
+              <option value="false">Đang ẩn</option>
+            </select>
+          </div>
           <div class="catalog-grid">
             <div class="card">
               <div class="pane-toolbar">
@@ -375,8 +422,64 @@
           </div>
         </div>
 
+        <!-- Admin Reviews -->
+        <div id="admin-reviews" class="admin-pane">
+          <div class="pane-toolbar admin-filter-bar">
+            <input type="text" id="adminRevSearch" placeholder="Tìm nội dung bình luận..." />
+            <select id="adminRevStars">
+              <option value="">Tất cả số sao</option>
+              <option value="5">5 sao</option>
+              <option value="4">4 sao</option>
+              <option value="3">3 sao</option>
+              <option value="2">2 sao</option>
+              <option value="1">1 sao</option>
+            </select>
+            <select id="adminRevStatus">
+              <option value="">Mọi trạng thái</option>
+              <option value="true">Đang hiện</option>
+              <option value="false">Đang ẩn</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Sản phẩm</th>
+                  <th>Người đánh giá</th>
+                  <th>Số sao</th>
+                  <th>Bình luận</th>
+                  <th>Ngày tạo</th>
+                  <th>Hiển thị</th>
+                  <th>Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="adminReviewsBody"></tbody>
+            </table>
+          </div>
+          <div id="adminReviewsPagination" class="pagination"></div>
+        </div>
+
         <!-- Admin Users -->
         <div id="admin-users" class="admin-pane">
+          <div class="pane-toolbar admin-filter-bar">
+            <input type="text" id="adminUserSearch" placeholder="Tìm tên, email hoặc SĐT..." />
+            <select id="adminUserRole">
+              <option value="">Tất cả vai trò</option>
+              <option value="khach_hang">Khách hàng</option>
+              <option value="admin">Admin</option>
+            </select>
+            <select id="adminUserStatus">
+              <option value="">Mọi trạng thái</option>
+              <option value="true">Hoạt động</option>
+              <option value="false">Đã khóa</option>
+            </select>
+            <select id="adminUserSort">
+              <option value="_id">ID tăng dần</option>
+              <option value="-createdAt">Mới tạo nhất</option>
+              <option value="ho_ten">Tên A-Z</option>
+            </select>
+          </div>
           <div class="table-wrap">
             <table class="data-table">
               <thead>
@@ -392,6 +495,7 @@
               <tbody id="adminUsersBody"></tbody>
             </table>
           </div>
+          <div id="adminUsersPagination" class="pagination"></div>
         </div>
       </div>
     </section>
@@ -584,10 +688,15 @@
         <div class="checkbox-row">
           <label><input type="checkbox" id="apDieuChinh" /> Có điều chỉnh độ cao</label>
           <label><input type="checkbox" id="apNoiBat" /> Sản phẩm nổi bật</label>
+          <label><input type="checkbox" id="apTrangThai" checked /> Hiển thị trên cửa hàng</label>
         </div>
         <div class="field">
           <label for="apMoTa">Mô tả</label>
           <textarea id="apMoTa" rows="3"></textarea>
+        </div>
+        <div id="apExistingImagesWrap" class="field hidden">
+          <label>Hình ảnh hiện có (bấm ✕ để xóa khỏi database)</label>
+          <div id="apExistingImages" class="existing-images"></div>
         </div>
         <div class="field">
           <label for="apImages">Upload hình ảnh (tùy chọn, tối đa 5 ảnh)</label>
@@ -606,6 +715,7 @@
       <h3 id="attrModalTitle">Thêm thuộc tính</h3>
       <form id="attrForm" class="stack-form">
         <input type="hidden" id="attrType" />
+        <input type="hidden" id="attrId" />
         <div class="field">
           <label for="attrTen">Tên *</label>
           <input type="text" id="attrTen" required />
@@ -628,6 +738,24 @@
         </div>
         <button type="submit" class="btn btn-primary btn-full">Lưu</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Admin Order Detail Modal -->
+  <div id="adminOrderModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="adminOrderModal"></div>
+    <div class="modal-dialog modal-lg">
+      <button type="button" class="close-btn modal-close" data-close-modal="adminOrderModal">✕</button>
+      <div id="adminOrderModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Admin User Detail Modal -->
+  <div id="adminUserModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="adminUserModal"></div>
+    <div class="modal-dialog modal-md">
+      <button type="button" class="close-btn modal-close" data-close-modal="adminUserModal">✕</button>
+      <div id="adminUserModalContent"></div>
     </div>
   </div>
 

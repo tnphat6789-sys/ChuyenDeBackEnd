@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const SanPham = require('../models/SanPham');
 const DanhMucSanPham = require('../models/DanhMucSanPham');
 const ThuongHieu = require('../models/ThuongHieu');
@@ -336,6 +338,42 @@ exports.uploadProductImages = asyncHandler(async (req, res) => {
     data: {
       _id: product._id,
       hinh_anh_moi: uploadedPaths,
+      tat_ca_hinh_anh: product.hinh_anh,
+    },
+  });
+});
+
+exports.deleteProductImage = asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  const imagePath = String(req.body?.imagePath || req.query?.imagePath || '').trim();
+  if (Number.isNaN(id)) throw new BadRequestError('ID sản phẩm không hợp lệ');
+  if (!imagePath) throw new BadRequestError('Vui lòng cung cấp đường dẫn hình ảnh cần xóa');
+
+  const product = await SanPham.findById(id);
+  if (!product) throw new NotFoundError(`Không tìm thấy sản phẩm với ID ${id}`);
+
+  if (!product.hinh_anh.includes(imagePath)) {
+    throw new NotFoundError('Không tìm thấy hình ảnh này trong sản phẩm');
+  }
+
+  product.hinh_anh = product.hinh_anh.filter((img) => img !== imagePath);
+  await product.save();
+
+  // Xóa file vật lý an toàn nếu nằm trong thư mục uploads/
+  if (imagePath.startsWith('/uploads/')) {
+    const uploadsDir = path.resolve(process.cwd(), 'uploads');
+    const targetPath = path.resolve(process.cwd(), imagePath.replace(/^\/+/, ''));
+    if (targetPath.startsWith(`${uploadsDir}${path.sep}`) && fs.existsSync(targetPath)) {
+      fs.unlinkSync(targetPath);
+    }
+  }
+
+  res.json({
+    success: true,
+    message: 'Xóa hình ảnh sản phẩm thành công',
+    data: {
+      _id: product._id,
+      hinh_anh_da_xoa: imagePath,
       tat_ca_hinh_anh: product.hinh_anh,
     },
   });

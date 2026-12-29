@@ -27,6 +27,22 @@
     cart: { items: [], tong_so_luong: 0, tong_tien: 0 },
     activeProduct: null,
     selectedColorId: null,
+    admin: {
+      prodPage: 1,
+      orderPage: 1,
+      revPage: 1,
+      userPage: 1,
+      editingProduct: null,
+      catalogCache: {},
+    },
+  };
+
+  const ORDER_FLOW = {
+    cho_xac_nhan: ['cho_xac_nhan', 'da_xac_nhan', 'dang_giao', 'hoan_thanh', 'da_huy'],
+    da_xac_nhan: ['da_xac_nhan', 'dang_giao', 'hoan_thanh', 'da_huy'],
+    dang_giao: ['dang_giao', 'hoan_thanh', 'da_huy'],
+    hoan_thanh: ['hoan_thanh'],
+    da_huy: ['da_huy'],
   };
 
   const STATUS_LABELS = {
@@ -178,7 +194,10 @@
     populateSelect($('sCategory'), state.categories);
     populateSelect($('sMaterial'), state.materials);
 
-    // Admin product modal selects
+    // Admin product modal selects & filter selects
+    populateSelect($('adminProdCat'), state.categories, 'Tất cả danh mục');
+    populateSelect($('adminProdBrand'), state.brands, 'Tất cả thương hiệu');
+    populateSelect($('adminProdMat'), state.materials, 'Tất cả chất liệu');
     populateSelect($('apDanhMuc'), state.categories, '-- Chọn danh mục --');
     populateSelect($('apThuongHieu'), state.brands, '-- Chọn thương hiệu --');
     populateSelect($('apChatLieu'), state.materials, '-- Chọn chất liệu --');
@@ -670,7 +689,28 @@
     if (activeSub === 'products') await loadAdminProducts();
     if (activeSub === 'orders') await loadAdminOrders();
     if (activeSub === 'catalog') await loadAdminCatalog();
+    if (activeSub === 'reviews') await loadAdminReviews();
     if (activeSub === 'users') await loadAdminUsers();
+  }
+
+  function renderAdminPagination(containerEl, pagination, onPage) {
+    const { page = 1, totalPages = 1, total = 0 } = pagination || {};
+    if (totalPages <= 1) {
+      containerEl.innerHTML = total ? `<span class="result-summary">Tổng cộng: ${total} mục</span>` : '';
+      return;
+    }
+    const buttons = [`<span class="result-summary" style="margin:0 10px 0 0;align-self:center">Tổng: ${total}</span>`];
+    for (let i = 1; i <= totalPages; i += 1) {
+      buttons.push(
+        `<button type="button" class="page-btn ${i === page ? 'active' : ''}" data-admin-page="${i}">${i}</button>`
+      );
+    }
+    containerEl.innerHTML = buttons.join('');
+    containerEl.onclick = (e) => {
+      const btn = e.target.closest('[data-admin-page]');
+      if (!btn) return;
+      onPage(Number(btn.dataset.adminPage));
+    };
   }
 
   function renderBarChart(containerEl, rows, labelKey, valueKey, formatter = (v) => v) {
@@ -696,12 +736,20 @@
 
   async function loadAdminStats() {
     try {
+      const groupBy = $('statsGroupBy')?.value || 'danh_muc';
+      const year = $('statsYear')?.value || '';
+      const groupQuery = groupBy === 'thuong_hieu' ? '?nhom_theo=thuong_hieu' : '';
+      const monthQuery = year ? `?nam=${encodeURIComponent(year)}` : '';
+
+      $('chartGroupTitle').textContent =
+        groupBy === 'thuong_hieu' ? 'Sản phẩm theo thương hiệu' : 'Sản phẩm theo danh mục';
+
       const [ov, byCat, byMat, byStatus, byMonth] = await Promise.all([
         api('/thong-ke/tong-quan', { auth: true }),
-        api('/thong-ke/san-pham-theo-danh-muc', { auth: true }),
+        api(`/thong-ke/san-pham-theo-danh-muc${groupQuery}`, { auth: true }),
         api('/thong-ke/san-pham-theo-chat-lieu', { auth: true }),
         api('/thong-ke/don-hang-theo-trang-thai', { auth: true }),
-        api('/thong-ke/doanh-thu-theo-thang', { auth: true }),
+        api(`/thong-ke/doanh-thu-theo-thang${monthQuery}`, { auth: true }),
       ]);
       const d = ov.data;
       $('adminKpis').innerHTML = [
@@ -734,112 +782,458 @@
   }
 
   async function loadAdminProducts() {
-    const search = $('adminProdSearch').value.trim();
-    const res = await api(`/san-pham?limit=100&search=${encodeURIComponent(search)}`);
-    const rows = res.data || [];
-    $('adminProductsBody').innerHTML = rows
+    try {
+      const params = new URLSearchParams({
+        page: String(state.admin.prodPage),
+        limit: '10',
+        sort: $('adminProdSort')?.value || '-createdAt',
+      });
+      const search = $('adminProdSearch').value.trim();
+      const cat = $('adminProdCat').value;
+      const brand = $('adminProdBrand').value;
+      const mat = $('adminProdMat').value;
+      const status = $('adminProdStatus').value;
+
+      if (search) params.set('search', search);
+      if (cat) params.set('id_danh_muc', cat);
+      if (brand) params.set('id_thuong_hieu', brand);
+      if (mat) params.set('id_chat_lieu', mat);
+      if (status !== '') params.set('trang_thai', status);
+
+      const res = await api(`/san-pham?${params.toString()}`);
+      const rows = res.data || [];
+      if (!rows.length) {
+        $('adminProductsBody').innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted)">Không tìm thấy sản phẩm phù hợp.</td></tr>`;
+      } else {
+        $('adminProductsBody').innerHTML = rows
+          .map((p) => {
+            const hasSale = p.gia_khuyen_mai && p.gia_khuyen_mai < p.gia;
+            return `<tr class="${p.trang_thai ? '' : 'row-dim'}">
+              <td>
+                <div class="prod-cell">
+                  <div class="admin-thumb">${renderVisual(p)}</div>
+                  <div>
+                    <strong>${escapeHtml(p.ten)}</strong>
+                    <br><small>#${p._id} • ${p.chieu_dai_cm}×${p.chieu_rong_cm}×${p.chieu_cao_cm} cm</small>
+                    ${p.so_luong_ton === 0 ? '<br><span class="stock-badge-out">Hết hàng</span>' : ''}
+                  </div>
+                </div>
+              </td>
+              <td>${escapeHtml(p.id_danh_muc?.ten || '')}<br><small>${escapeHtml(p.id_chat_lieu?.ten || '')} • ${escapeHtml(p.id_thuong_hieu?.ten || '')}</small></td>
+              <td>
+                <strong>${formatVnd(hasSale ? p.gia_khuyen_mai : p.gia)}</strong>
+                ${hasSale ? `<br><small style="text-decoration:line-through;color:var(--ink-muted)">${formatVnd(p.gia)}</small>` : ''}
+              </td>
+              <td>
+                <div class="stock-inline">
+                  <input type="number" min="0" value="${p.so_luong_ton}" data-stock-input="${p._id}" aria-label="Tồn kho ${escapeHtml(p.ten)}" />
+                  <button type="button" class="btn btn-sm btn-outline" data-save-stock="${p._id}" title="Lưu tồn kho">Lưu</button>
+                </div>
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm ${p.trang_thai ? 'btn-outline' : 'btn-ghost'}" data-toggle-prod-status="${p._id}" data-next-status="${!p.trang_thai}">
+                  ${p.trang_thai ? 'Hiện' : 'Ẩn'}
+                </button>
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm ${p.noi_bat ? 'btn-accent' : 'btn-outline'}" data-toggle-featured="${p._id}">
+                  ${p.noi_bat ? 'Nổi bật' : 'Thường'}
+                </button>
+              </td>
+              <td>
+                <div class="action-group">
+                  <button type="button" class="btn btn-sm btn-outline" data-edit-prod="${p._id}">Sửa</button>
+                  <button type="button" class="btn btn-sm btn-danger" data-del-prod="${p._id}">Xóa</button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join('');
+      }
+      renderAdminPagination($('adminProductsPagination'), res.pagination, (p) => {
+        state.admin.prodPage = p;
+        loadAdminProducts();
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function renderExistingProductImages(product) {
+    const imgs = Array.isArray(product?.hinh_anh) ? product.hinh_anh : [];
+    const wrap = $('apExistingImagesWrap');
+    const container = $('apExistingImages');
+    if (!product || imgs.length === 0) {
+      wrap.classList.add('hidden');
+      container.innerHTML = '';
+      return;
+    }
+    wrap.classList.remove('hidden');
+    container.innerHTML = imgs
       .map(
-        (p) => `<tr>
-          <td>#${p._id}</td>
-          <td><strong>${escapeHtml(p.ten)}</strong><br><small>${p.chieu_dai_cm}×${p.chieu_rong_cm}×${p.chieu_cao_cm}cm</small></td>
-          <td>${escapeHtml(p.id_danh_muc?.ten || '')}<br><small>${escapeHtml(p.id_chat_lieu?.ten || '')}</small></td>
-          <td>${formatVnd(p.gia_khuyen_mai || p.gia)}</td>
-          <td>${p.so_luong_ton}</td>
-          <td>
-            <button type="button" class="btn btn-sm ${p.noi_bat ? 'btn-accent' : 'btn-outline'}" data-toggle-featured="${p._id}">
-              ${p.noi_bat ? 'Nổi bật' : 'Thường'}
-            </button>
-          </td>
-          <td>
-            <button type="button" class="btn btn-sm btn-outline" data-edit-prod="${p._id}">Sửa</button>
-            <button type="button" class="btn btn-sm btn-danger" data-del-prod="${p._id}">Xóa</button>
-          </td>
-        </tr>`
+        (img) => `<div class="existing-img-item">
+          <img src="${escapeHtml(img)}" alt="Ảnh sản phẩm" />
+          <button type="button" class="existing-img-del" data-del-img="${escapeHtml(img)}" title="Xóa ảnh này">✕</button>
+        </div>`
       )
       .join('');
   }
 
   async function loadAdminOrders() {
-    const search = $('adminOrderSearch').value.trim();
-    const status = $('adminOrderStatus').value;
-    const params = new URLSearchParams({ limit: '50' });
-    if (search) params.set('search', search);
-    if (status) params.set('trang_thai', status);
-    const res = await api(`/don-hang?${params.toString()}`, { auth: true });
-    $('adminOrdersBody').innerHTML = (res.data || [])
-      .map(
-        (o) => `<tr>
-          <td><strong>${escapeHtml(o.ma_don_hang)}</strong></td>
-          <td>${escapeHtml(o.nguoi_nhan?.ho_ten || '')}<br><small>${escapeHtml(o.nguoi_nhan?.so_dien_thoai || '')}</small></td>
-          <td>${o.chi_tiet_don_hang.length} sản phẩm</td>
-          <td><strong>${formatVnd(o.tong_tien)}</strong></td>
-          <td>${escapeHtml(o.phuong_thuc_thanh_toan)}</td>
-          <td><span class="status-pill status-${escapeHtml(o.trang_thai)}">${escapeHtml(STATUS_LABELS[o.trang_thai] || o.trang_thai)}</span></td>
-          <td>
-            <select data-order-status-select="${o._id}" ${o.trang_thai === 'da_huy' ? 'disabled' : ''}>
-              ${Object.entries(STATUS_LABELS)
+    try {
+      const search = $('adminOrderSearch').value.trim();
+      const status = $('adminOrderStatus').value;
+      const sort = $('adminOrderSort')?.value || '-ngay_dat';
+      const params = new URLSearchParams({
+        page: String(state.admin.orderPage),
+        limit: '15',
+        sort,
+      });
+      if (search) params.set('search', search);
+      if (status) params.set('trang_thai', status);
+      const res = await api(`/don-hang?${params.toString()}`, { auth: true });
+      const rows = res.data || [];
+      if (!rows.length) {
+        $('adminOrdersBody').innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted)">Không tìm thấy đơn hàng nào.</td></tr>`;
+      } else {
+        $('adminOrdersBody').innerHTML = rows
+          .map((o) => {
+            const allowed = ORDER_FLOW[o.trang_thai] || Object.keys(STATUS_LABELS);
+            const locked = o.trang_thai === 'da_huy' || o.trang_thai === 'hoan_thanh';
+            return `<tr>
+              <td><strong>${escapeHtml(o.ma_don_hang)}</strong><br><small>${new Date(o.ngay_dat).toLocaleDateString('vi-VN')}</small></td>
+              <td>${escapeHtml(o.nguoi_nhan?.ho_ten || '')}<br><small>${escapeHtml(o.nguoi_nhan?.so_dien_thoai || '')}</small></td>
+              <td>${o.chi_tiet_don_hang.length} sản phẩm</td>
+              <td><strong>${formatVnd(o.tong_tien)}</strong></td>
+              <td>${escapeHtml(o.phuong_thuc_thanh_toan)}</td>
+              <td><span class="status-pill status-${escapeHtml(o.trang_thai)}">${escapeHtml(STATUS_LABELS[o.trang_thai] || o.trang_thai)}</span></td>
+              <td>
+                <div class="order-actions-cell">
+                  <button type="button" class="btn btn-sm btn-outline" data-view-order="${o._id}">Chi tiết</button>
+                  <select data-order-status-select="${o._id}" data-current-status="${escapeHtml(o.trang_thai)}" ${locked ? 'disabled' : ''}>
+                    ${Object.entries(STATUS_LABELS)
+                      .filter(([val]) => allowed.includes(val))
+                      .map(
+                        ([val, label]) =>
+                          `<option value="${val}" ${o.trang_thai === val ? 'selected' : ''}>${label}</option>`
+                      )
+                      .join('')}
+                  </select>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join('');
+      }
+      renderAdminPagination($('adminOrdersPagination'), res.pagination, (p) => {
+        state.admin.orderPage = p;
+        loadAdminOrders();
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  async function openAdminOrderDetail(orderId) {
+    try {
+      const res = await api(`/don-hang/${orderId}`, { auth: true });
+      const o = res.data;
+      $('adminOrderModalContent').innerHTML = `
+        <div class="order-head" style="padding-right:36px">
+          <div>
+            <h3 style="margin:0">Chi tiết đơn hàng #${escapeHtml(o.ma_don_hang)}</h3>
+            <small style="color:var(--ink-muted)">Ngày đặt: ${new Date(o.ngay_dat).toLocaleString('vi-VN')}</small>
+          </div>
+          <span class="status-pill status-${escapeHtml(o.trang_thai)}">${escapeHtml(STATUS_LABELS[o.trang_thai] || o.trang_thai)}</span>
+        </div>
+        <div class="detail-grid-2">
+          <div class="detail-spec-item">
+            <span>Người nhận</span>
+            <strong>${escapeHtml(o.nguoi_nhan?.ho_ten || '')}</strong><br>
+            <small>${escapeHtml(o.nguoi_nhan?.so_dien_thoai || '')} • ${escapeHtml(o.nguoi_nhan?.email || '')}</small>
+          </div>
+          <div class="detail-spec-item">
+            <span>Địa chỉ giao hàng</span>
+            <strong>${escapeHtml(o.nguoi_nhan?.dia_chi || '')}</strong>
+          </div>
+          <div class="detail-spec-item">
+            <span>Tài khoản đặt hàng</span>
+            <strong>${escapeHtml(o.id_user?.ho_ten || '')}</strong><br>
+            <small>${escapeHtml(o.id_user?.email || '')}</small>
+          </div>
+          <div class="detail-spec-item">
+            <span>Thanh toán &amp; Ghi chú</span>
+            <strong>${escapeHtml(o.phuong_thuc_thanh_toan)}</strong><br>
+            <small>${escapeHtml(o.ghi_chu || 'Không có ghi chú')}</small>
+          </div>
+        </div>
+        <div class="table-wrap" style="margin-top:12px">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Sản phẩm</th>
+                <th>Màu sắc</th>
+                <th>Đơn giá</th>
+                <th>SL</th>
+                <th>Thành tiền</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${o.chi_tiet_don_hang
                 .map(
-                  ([val, label]) =>
-                    `<option value="${val}" ${o.trang_thai === val ? 'selected' : ''}>${label}</option>`
+                  (item) => `<tr>
+                    <td><strong>${escapeHtml(item.ten_san_pham)}</strong></td>
+                    <td>${
+                      item.id_mau_sac?.ten
+                        ? `<span style="display:inline-flex;align-items:center;gap:6px"><span class="swatch" style="background:${escapeHtml(item.id_mau_sac.ma_mau || '#94a3b8')}"></span>${escapeHtml(item.id_mau_sac.ten)}</span>`
+                        : '<small style="color:var(--ink-muted)">Mặc định</small>'
+                    }</td>
+                    <td>${formatVnd(item.don_gia)}</td>
+                    <td>${item.so_luong}</td>
+                    <td><strong>${formatVnd(item.thanh_tien)}</strong></td>
+                  </tr>`
                 )
                 .join('')}
-            </select>
-          </td>
-        </tr>`
-      )
-      .join('');
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:14px">
+          <span>Tổng thanh toán:</span>
+          <strong style="font-size:1.25rem;color:var(--accent)">${formatVnd(o.tong_tien)}</strong>
+        </div>
+      `;
+      openModal('adminOrderModal');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
   }
 
   async function loadAdminCatalog() {
-    const endpoints = ['danh-muc', 'thuong-hieu', 'chat-lieu', 'mau-sac'];
-    const results = await Promise.all(endpoints.map((ep) => api(`/${ep}?limit=100`)));
-    endpoints.forEach((ep, idx) => {
-      const items = results[idx].data || [];
-      $(`attrList-${ep}`).innerHTML = items
-        .map(
-          (item) => `<div class="attr-item">
-            <div style="display:flex;align-items:center;gap:8px">
-              ${item.ma_mau ? `<span class="swatch" style="background:${escapeHtml(item.ma_mau)}"></span>` : ''}
-              <span>${escapeHtml(item.ten)}</span>
-            </div>
-            <div style="display:flex;gap:6px">
-              <button type="button" class="btn btn-sm ${item.trang_thai ? 'btn-outline' : 'btn-ghost'}" data-toggle-attr="${ep}" data-id="${item._id}">
-                ${item.trang_thai ? 'Hiện' : 'Ẩn'}
-              </button>
-              <button type="button" class="btn btn-sm btn-danger" data-del-attr="${ep}" data-id="${item._id}">Xóa</button>
-            </div>
-          </div>`
-        )
-        .join('');
-    });
+    try {
+      const endpoints = ['danh-muc', 'thuong-hieu', 'chat-lieu', 'mau-sac'];
+      const search = $('adminCatalogSearch')?.value.trim() || '';
+      const status = $('adminCatalogStatus')?.value ?? '';
+      const params = new URLSearchParams({ limit: '100' });
+      if (search) params.set('search', search);
+      if (status !== '') params.set('trang_thai', status);
+
+      const results = await Promise.all(endpoints.map((ep) => api(`/${ep}?${params.toString()}`)));
+      endpoints.forEach((ep, idx) => {
+        const items = results[idx].data || [];
+        state.admin.catalogCache[ep] = new Map(items.map((item) => [item._id, item]));
+        if (!items.length) {
+          $(`attrList-${ep}`).innerHTML = '<p style="color:var(--ink-muted);font-size:0.84rem;margin:4px 0">Không có dữ liệu phù hợp.</p>';
+          return;
+        }
+        $(`attrList-${ep}`).innerHTML = items
+          .map((item) => {
+            const metaParts = [];
+            if (item.ma_mau) metaParts.push(item.ma_mau);
+            if (item.quoc_gia) metaParts.push(item.quoc_gia);
+            if (item.chinh_sach_bao_hanh) metaParts.push(item.chinh_sach_bao_hanh);
+            if (item.mo_ta) metaParts.push(item.mo_ta);
+            return `<div class="attr-item ${item.trang_thai ? '' : 'row-dim'}">
+              <div style="min-width:0">
+                <div style="display:flex;align-items:center;gap:8px">
+                  ${item.ma_mau ? `<span class="swatch" style="background:${escapeHtml(item.ma_mau)}"></span>` : ''}
+                  <strong>${escapeHtml(item.ten)}</strong>
+                </div>
+                ${metaParts.length ? `<div class="attr-meta">${escapeHtml(metaParts.join(' • '))}</div>` : ''}
+              </div>
+              <div class="action-group" style="flex-shrink:0">
+                <button type="button" class="btn btn-sm btn-outline" data-edit-attr="${ep}" data-id="${item._id}">Sửa</button>
+                <button type="button" class="btn btn-sm ${item.trang_thai ? 'btn-outline' : 'btn-ghost'}" data-toggle-attr="${ep}" data-id="${item._id}">
+                  ${item.trang_thai ? 'Hiện' : 'Ẩn'}
+                </button>
+                <button type="button" class="btn btn-sm btn-danger" data-del-attr="${ep}" data-id="${item._id}">Xóa</button>
+              </div>
+            </div>`;
+          })
+          .join('');
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  function openAttrModal(type, item = null) {
+    $('attrType').value = type;
+    $('attrId').value = item ? item._id : '';
+    $('attrForm').reset();
+    $('attrColorHexWrap').classList.toggle('hidden', type !== 'mau-sac');
+    $('attrCountryWrap').classList.toggle('hidden', type !== 'thuong-hieu');
+    $('attrWarrantyWrap').classList.toggle('hidden', type !== 'thuong-hieu');
+    $('attrDescWrap').classList.toggle('hidden', type === 'mau-sac');
+
+    const labels = {
+      'danh-muc': 'danh mục',
+      'thuong-hieu': 'thương hiệu',
+      'chat-lieu': 'chất liệu',
+      'mau-sac': 'màu sắc',
+    };
+    $('attrModalTitle').textContent = `${item ? 'Sửa' : 'Thêm'} ${labels[type] || type}`;
+    if (item) {
+      $('attrTen').value = item.ten || '';
+      $('attrMaMau').value = item.ma_mau || '#1E293B';
+      $('attrQuocGia').value = item.quoc_gia || '';
+      $('attrBaoHanh').value = item.chinh_sach_bao_hanh || '';
+      $('attrMoTa').value = item.mo_ta || '';
+    }
+    openModal('attrModal');
+  }
+
+  async function loadAdminReviews() {
+    try {
+      const params = new URLSearchParams({
+        page: String(state.admin.revPage),
+        limit: '15',
+      });
+      const search = $('adminRevSearch')?.value.trim() || '';
+      const stars = $('adminRevStars')?.value || '';
+      const status = $('adminRevStatus')?.value ?? '';
+      if (search) params.set('search', search);
+      if (stars) params.set('so_sao', stars);
+      if (status !== '') params.set('trang_thai', status);
+
+      const res = await api(`/danh-gia/admin?${params.toString()}`, { auth: true });
+      const rows = res.data || [];
+      if (!rows.length) {
+        $('adminReviewsBody').innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--ink-muted)">Không tìm thấy đánh giá nào.</td></tr>`;
+      } else {
+        $('adminReviewsBody').innerHTML = rows
+          .map(
+            (r) => `<tr class="${r.trang_thai ? '' : 'row-dim'}">
+              <td>#${r._id}</td>
+              <td><strong>${escapeHtml(r.id_san_pham?.ten || `SP #${r.id_san_pham}`)}</strong></td>
+              <td>${escapeHtml(r.id_user?.ho_ten || 'Ẩn danh')}<br><small>${escapeHtml(r.id_user?.email || '')}</small></td>
+              <td style="white-space:nowrap">${'★'.repeat(r.so_sao)}${'☆'.repeat(5 - r.so_sao)}</td>
+              <td class="comment-cell">${escapeHtml(r.binh_luan || '(Không có bình luận)')}</td>
+              <td>${new Date(r.createdAt).toLocaleDateString('vi-VN')}</td>
+              <td>
+                <button type="button" class="btn btn-sm ${r.trang_thai ? 'btn-outline' : 'btn-ghost'}" data-toggle-rev="${r._id}">
+                  ${r.trang_thai ? 'Đang hiện' : 'Đang ẩn'}
+                </button>
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm btn-danger" data-admin-del-rev="${r._id}">Xóa</button>
+              </td>
+            </tr>`
+          )
+          .join('');
+      }
+      renderAdminPagination($('adminReviewsPagination'), res.pagination, (p) => {
+        state.admin.revPage = p;
+        loadAdminReviews();
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
   }
 
   async function loadAdminUsers() {
-    const res = await api('/users?limit=100', { auth: true });
-    $('adminUsersBody').innerHTML = (res.data || [])
-      .map(
-        (u) => `<tr>
-          <td>#${u._id}</td>
-          <td><strong>${escapeHtml(u.ho_ten)}</strong></td>
-          <td>${escapeHtml(u.email)}<br><small>${escapeHtml(u.so_dien_thoai || '')}</small></td>
-          <td>
-            <select data-user-role="${u._id}">
-              <option value="khach_hang" ${u.vai_tro === 'khach_hang' ? 'selected' : ''}>Khách hàng</option>
-              <option value="admin" ${u.vai_tro === 'admin' ? 'selected' : ''}>Admin</option>
-            </select>
-          </td>
-          <td><span class="status-pill ${u.trang_thai ? 'status-hoan_thanh' : 'status-da_huy'}">${u.trang_thai ? 'Hoạt động' : 'Đã khóa'}</span></td>
-          <td>
-            <button type="button" class="btn btn-sm btn-outline" data-toggle-user-status="${u._id}">
-              ${u.trang_thai ? 'Khóa' : 'Mở khóa'}
-            </button>
-          </td>
-        </tr>`
-      )
-      .join('');
+    try {
+      const params = new URLSearchParams({
+        page: String(state.admin.userPage),
+        limit: '15',
+        sort: $('adminUserSort')?.value || '_id',
+      });
+      const search = $('adminUserSearch')?.value.trim() || '';
+      const role = $('adminUserRole')?.value || '';
+      const status = $('adminUserStatus')?.value ?? '';
+      if (search) params.set('search', search);
+      if (role) params.set('vai_tro', role);
+      if (status !== '') params.set('trang_thai', status);
+
+      const res = await api(`/users?${params.toString()}`, { auth: true });
+      const rows = res.data || [];
+      if (!rows.length) {
+        $('adminUsersBody').innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted)">Không tìm thấy người dùng nào.</td></tr>`;
+      } else {
+        $('adminUsersBody').innerHTML = rows
+          .map((u) => {
+            const isSelf = state.user && u._id === state.user._id;
+            return `<tr class="${u.trang_thai ? '' : 'row-dim'}">
+              <td>#${u._id}</td>
+              <td><strong>${escapeHtml(u.ho_ten)}</strong>${isSelf ? ' <small style="color:var(--accent)">(Bạn)</small>' : ''}</td>
+              <td>${escapeHtml(u.email)}<br><small>${escapeHtml(u.so_dien_thoai || '')}</small></td>
+              <td>
+                <select data-user-role="${u._id}" ${isSelf ? 'disabled title="Không thể tự hạ quyền chính mình"' : ''}>
+                  <option value="khach_hang" ${u.vai_tro === 'khach_hang' ? 'selected' : ''}>Khách hàng</option>
+                  <option value="admin" ${u.vai_tro === 'admin' ? 'selected' : ''}>Admin</option>
+                </select>
+              </td>
+              <td><span class="status-pill ${u.trang_thai ? 'status-hoan_thanh' : 'status-da_huy'}">${u.trang_thai ? 'Hoạt động' : 'Đã khóa'}</span></td>
+              <td>
+                <div class="action-group">
+                  <button type="button" class="btn btn-sm btn-outline" data-view-user="${u._id}">Chi tiết</button>
+                  <button type="button" class="btn btn-sm ${u.trang_thai ? 'btn-danger' : 'btn-outline'}" data-toggle-user-status="${u._id}" ${isSelf ? 'disabled title="Không thể tự khóa tài khoản đang đăng nhập"' : ''}>
+                    ${u.trang_thai ? 'Khóa' : 'Mở khóa'}
+                  </button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join('');
+      }
+      renderAdminPagination($('adminUsersPagination'), res.pagination, (p) => {
+        state.admin.userPage = p;
+        loadAdminUsers();
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+
+  async function openAdminUserDetail(userId) {
+    try {
+      const res = await api(`/users/${userId}`, { auth: true });
+      const u = res.data;
+      const initial = (u.ho_ten || 'U').trim().charAt(0).toUpperCase();
+      const avatarHtml = u.anh_dai_dien
+        ? `<img src="${escapeHtml(u.anh_dai_dien)}" alt="${escapeHtml(u.ho_ten)}" />`
+        : escapeHtml(initial);
+      $('adminUserModalContent').innerHTML = `
+        <div class="profile-avatar-row" style="padding-right:36px">
+          <div class="profile-avatar-lg">${avatarHtml}</div>
+          <div>
+            <h3 style="margin:0">${escapeHtml(u.ho_ten)}</h3>
+            <small style="color:var(--ink-muted)">ID #${u._id} • ${escapeHtml(u.email)}</small><br>
+            <span class="status-pill ${u.trang_thai ? 'status-hoan_thanh' : 'status-da_huy'}" style="margin-top:6px">
+              ${u.trang_thai ? 'Đang hoạt động' : 'Đã khóa'}
+            </span>
+          </div>
+        </div>
+        <div class="detail-grid-2">
+          <div class="detail-spec-item">
+            <span>Vai trò</span>
+            <strong>${u.vai_tro === 'admin' ? 'Quản trị viên (Admin)' : 'Khách hàng'}</strong>
+          </div>
+          <div class="detail-spec-item">
+            <span>Số điện thoại</span>
+            <strong>${escapeHtml(u.so_dien_thoai || 'Chưa cập nhật')}</strong>
+          </div>
+          <div class="detail-spec-item" style="grid-column:1 / -1">
+            <span>Địa chỉ</span>
+            <strong>${escapeHtml(u.dia_chi || 'Chưa cập nhật')}</strong>
+          </div>
+          <div class="detail-spec-item">
+            <span>Ngày tạo tài khoản</span>
+            <strong>${u.createdAt ? new Date(u.createdAt).toLocaleString('vi-VN') : '-'}</strong>
+          </div>
+          <div class="detail-spec-item">
+            <span>Cập nhật lần cuối</span>
+            <strong>${u.updatedAt ? new Date(u.updatedAt).toLocaleString('vi-VN') : '-'}</strong>
+          </div>
+        </div>
+      `;
+      openModal('adminUserModal');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
   }
 
   function openAdminProductForm(product = null) {
+    state.admin.editingProduct = product;
     $('apId').value = product ? product._id : '';
     $('adminProductModalTitle').textContent = product ? `Sửa sản phẩm #${product._id}` : 'Thêm sản phẩm mới';
     $('apTen').value = product?.ten || '';
@@ -856,8 +1250,10 @@
     $('apTaiTrong').value = product?.tai_trong_kg ?? 120;
     $('apDieuChinh').checked = Boolean(product?.co_dieu_chinh_do_cao);
     $('apNoiBat').checked = Boolean(product?.noi_bat);
+    $('apTrangThai').checked = product ? product.trang_thai !== false : true;
     $('apMoTa').value = product?.mo_ta || '';
     $('apImages').value = '';
+    renderExistingProductImages(product);
 
     const selectedColors = new Set((product?.ds_id_mau_sac || []).map((c) => c._id || c));
     document.querySelectorAll('input[name="apColor"]').forEach((cb) => {
@@ -1226,19 +1622,87 @@
       loadAdminDashboard();
     });
 
-    $('adminProdSearch').addEventListener('input', loadAdminProducts);
-    $('adminOrderSearch').addEventListener('input', loadAdminOrders);
-    $('adminOrderStatus').addEventListener('change', loadAdminOrders);
+    // Admin Stats filters
+    $('statsGroupBy').addEventListener('change', loadAdminStats);
+    $('statsYear').addEventListener('change', loadAdminStats);
+
+    // Admin Products filters
+    const resetAndLoadProds = () => {
+      state.admin.prodPage = 1;
+      loadAdminProducts();
+    };
+    $('adminProdSearch').addEventListener('input', resetAndLoadProds);
+    ['adminProdCat', 'adminProdBrand', 'adminProdMat', 'adminProdStatus', 'adminProdSort'].forEach((id) => {
+      $(id).addEventListener('change', resetAndLoadProds);
+    });
+
+    // Admin Orders filters
+    const resetAndLoadOrders = () => {
+      state.admin.orderPage = 1;
+      loadAdminOrders();
+    };
+    $('adminOrderSearch').addEventListener('input', resetAndLoadOrders);
+    $('adminOrderStatus').addEventListener('change', resetAndLoadOrders);
+    $('adminOrderSort').addEventListener('change', resetAndLoadOrders);
+
+    // Admin Catalog filters
+    $('adminCatalogSearch').addEventListener('input', loadAdminCatalog);
+    $('adminCatalogStatus').addEventListener('change', loadAdminCatalog);
+
+    // Admin Reviews filters
+    const resetAndLoadReviews = () => {
+      state.admin.revPage = 1;
+      loadAdminReviews();
+    };
+    $('adminRevSearch').addEventListener('input', resetAndLoadReviews);
+    $('adminRevStars').addEventListener('change', resetAndLoadReviews);
+    $('adminRevStatus').addEventListener('change', resetAndLoadReviews);
+
+    // Admin Users filters
+    const resetAndLoadUsers = () => {
+      state.admin.userPage = 1;
+      loadAdminUsers();
+    };
+    $('adminUserSearch').addEventListener('input', resetAndLoadUsers);
+    ['adminUserRole', 'adminUserStatus', 'adminUserSort'].forEach((id) => {
+      $(id).addEventListener('change', resetAndLoadUsers);
+    });
 
     $('openNewProductBtn').addEventListener('click', () => openAdminProductForm(null));
 
     $('adminProductsBody').addEventListener('click', async (e) => {
+      const saveStock = e.target.closest('[data-save-stock]');
+      const togStatus = e.target.closest('[data-toggle-prod-status]');
       const feat = e.target.closest('[data-toggle-featured]');
       const edit = e.target.closest('[data-edit-prod]');
       const del = e.target.closest('[data-del-prod]');
       try {
-        if (feat) {
+        if (saveStock) {
+          const id = saveStock.dataset.saveStock;
+          const input = $('adminProductsBody').querySelector(`[data-stock-input="${id}"]`);
+          const val = Number(input?.value);
+          if (Number.isNaN(val) || val < 0) return toast('Tồn kho phải là số không âm', 'error');
+          await api(`/san-pham/${id}/ton-kho`, {
+            method: 'PATCH',
+            body: { so_luong_ton: val },
+            auth: true,
+          });
+          toast('Đã cập nhật tồn kho', 'success');
+          loadAdminProducts();
+          loadProducts();
+        } else if (togStatus) {
+          const nextStatus = togStatus.dataset.nextStatus === 'true';
+          await api(`/san-pham/${togStatus.dataset.toggleProdStatus}`, {
+            method: 'PUT',
+            body: { trang_thai: nextStatus },
+            auth: true,
+          });
+          toast(nextStatus ? 'Đã hiển thị sản phẩm' : 'Đã ẩn sản phẩm', 'success');
+          loadAdminProducts();
+          loadProducts();
+        } else if (feat) {
           await api(`/san-pham/${feat.dataset.toggleFeatured}/noi-bat`, { method: 'PATCH', auth: true });
+          toast('Đã cập nhật trạng thái nổi bật', 'success');
           loadAdminProducts();
           loadProducts();
         } else if (edit) {
@@ -1256,17 +1720,45 @@
       }
     });
 
+    $('apExistingImages').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-del-img]');
+      const prodId = $('apId').value;
+      if (!btn || !prodId) return;
+      if (!confirm('Xóa hình ảnh này khỏi sản phẩm?')) return;
+      try {
+        const res = await api(`/san-pham/${prodId}/hinh-anh`, {
+          method: 'DELETE',
+          body: { imagePath: btn.dataset.delImg },
+          auth: true,
+        });
+        if (state.admin.editingProduct) {
+          state.admin.editingProduct.hinh_anh = res.data.tat_ca_hinh_anh;
+          renderExistingProductImages(state.admin.editingProduct);
+        }
+        toast('Đã xóa hình ảnh', 'success');
+        loadAdminProducts();
+        loadProducts();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
     $('adminProductForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const id = $('apId').value;
+      const gia = Number($('apGia').value);
+      const giaKm = $('apGiaKm').value ? Number($('apGiaKm').value) : null;
+      if (giaKm !== null && giaKm >= gia) {
+        return toast('Giá khuyến mãi phải nhỏ hơn giá gốc', 'error');
+      }
       const colors = Array.from(document.querySelectorAll('input[name="apColor"]:checked')).map((c) => Number(c.value));
       const payload = {
         ten: $('apTen').value.trim(),
         id_danh_muc: Number($('apDanhMuc').value),
         id_thuong_hieu: Number($('apThuongHieu').value),
         id_chat_lieu: Number($('apChatLieu').value),
-        gia: Number($('apGia').value),
-        gia_khuyen_mai: $('apGiaKm').value ? Number($('apGiaKm').value) : null,
+        gia,
+        gia_khuyen_mai: giaKm,
         so_luong_ton: Number($('apTon').value),
         thoi_gian_bao_hanh_thang: Number($('apBaoHanh').value || 12),
         chieu_dai_cm: Number($('apDai').value),
@@ -1276,6 +1768,7 @@
         ds_id_mau_sac: colors,
         co_dieu_chinh_do_cao: $('apDieuChinh').checked,
         noi_bat: $('apNoiBat').checked,
+        trang_thai: $('apTrangThai').checked,
         mo_ta: $('apMoTa').value.trim(),
       };
 
@@ -1301,41 +1794,54 @@
       }
     });
 
+    $('adminOrdersBody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-view-order]');
+      if (btn) openAdminOrderDetail(btn.dataset.viewOrder);
+    });
+
     $('adminOrdersBody').addEventListener('change', async (e) => {
       const sel = e.target.closest('[data-order-status-select]');
       if (!sel) return;
+      const nextStatus = sel.value;
+      const prevStatus = sel.dataset.currentStatus;
+      if (
+        nextStatus === 'da_huy' &&
+        !confirm('Xác nhận hủy đơn hàng? Tồn kho sẽ được hoàn lại và không thể khôi phục đơn hàng.')
+      ) {
+        sel.value = prevStatus;
+        return;
+      }
+      if (
+        nextStatus === 'hoan_thanh' &&
+        !confirm('Xác nhận đánh dấu đơn hàng đã hoàn thành? Sau đó sẽ không thể đổi trạng thái.')
+      ) {
+        sel.value = prevStatus;
+        return;
+      }
       try {
         await api(`/don-hang/${sel.dataset.orderStatusSelect}/trang-thai`, {
           method: 'PATCH',
-          body: { trang_thai: sel.value },
+          body: { trang_thai: nextStatus },
           auth: true,
         });
         toast('Cập nhật trạng thái đơn hàng thành công', 'success');
         loadAdminOrders();
+        if (nextStatus === 'da_huy') loadProducts();
       } catch (err) {
         toast(err.message, 'error');
         loadAdminOrders();
       }
     });
 
-    // Admin Catalog Attributes
+    // Admin Catalog Attributes (Add + Edit)
     document.querySelectorAll('[data-add-attr]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const type = btn.dataset.addAttr;
-        $('attrType').value = type;
-        $('attrForm').reset();
-        $('attrColorHexWrap').classList.toggle('hidden', type !== 'mau-sac');
-        $('attrCountryWrap').classList.toggle('hidden', type !== 'thuong-hieu');
-        $('attrWarrantyWrap').classList.toggle('hidden', type !== 'thuong-hieu');
-        $('attrDescWrap').classList.toggle('hidden', type === 'mau-sac');
-        $('attrModalTitle').textContent = `Thêm ${type.replace('-', ' ')}`;
-        openModal('attrModal');
-      });
+      btn.addEventListener('click', () => openAttrModal(btn.dataset.addAttr, null));
     });
 
     $('attrForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const type = $('attrType').value;
+      const id = $('attrId').value;
       const body = { ten: $('attrTen').value.trim() };
       if (type === 'mau-sac') body.ma_mau = $('attrMaMau').value;
       else body.mo_ta = $('attrMoTa').value.trim();
@@ -1344,22 +1850,34 @@
         body.chinh_sach_bao_hanh = $('attrBaoHanh').value.trim();
       }
       try {
-        await api(`/${type}`, { method: 'POST', body, auth: true });
+        await api(id ? `/${type}/${id}` : `/${type}`, {
+          method: id ? 'PUT' : 'POST',
+          body,
+          auth: true,
+        });
         closeModal('attrModal');
-        toast('Thêm thành công', 'success');
+        toast(id ? 'Cập nhật thành công' : 'Thêm thành công', 'success');
         await loadLookups();
         await loadAdminCatalog();
+        await loadProducts();
       } catch (err) {
         toast(err.message, 'error');
       }
     });
 
     $('admin-catalog').addEventListener('click', async (e) => {
+      const edit = e.target.closest('[data-edit-attr]');
       const tog = e.target.closest('[data-toggle-attr]');
       const del = e.target.closest('[data-del-attr]');
       try {
-        if (tog) {
+        if (edit) {
+          const type = edit.dataset.editAttr;
+          const id = Number(edit.dataset.id);
+          const item = state.admin.catalogCache[type]?.get(id);
+          if (item) openAttrModal(type, item);
+        } else if (tog) {
           await api(`/${tog.dataset.toggleAttr}/${tog.dataset.id}/trang-thai`, { method: 'PATCH', auth: true });
+          toast('Đã cập nhật trạng thái', 'success');
           await loadLookups();
           await loadAdminCatalog();
         } else if (del) {
@@ -1374,6 +1892,32 @@
       }
     });
 
+    // Admin Reviews actions
+    $('adminReviewsBody').addEventListener('click', async (e) => {
+      const tog = e.target.closest('[data-toggle-rev]');
+      const del = e.target.closest('[data-admin-del-rev]');
+      try {
+        if (tog) {
+          await api(`/danh-gia/${tog.dataset.toggleRev}/trang-thai`, {
+            method: 'PATCH',
+            auth: true,
+          });
+          toast('Đã cập nhật trạng thái đánh giá', 'success');
+          loadAdminReviews();
+          loadProducts();
+        } else if (del) {
+          if (!confirm('Xác nhận xóa đánh giá này? Điểm trung bình sản phẩm sẽ được tính lại.')) return;
+          await api(`/danh-gia/${del.dataset.adminDelRev}`, { method: 'DELETE', auth: true });
+          toast('Đã xóa đánh giá', 'success');
+          loadAdminReviews();
+          loadProducts();
+        }
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+
+    // Admin Users actions
     $('adminUsersBody').addEventListener('change', async (e) => {
       const sel = e.target.closest('[data-user-role]');
       if (!sel) return;
@@ -1392,12 +1936,16 @@
     });
 
     $('adminUsersBody').addEventListener('click', async (e) => {
-      const btn = e.target.closest('[data-toggle-user-status]');
-      if (!btn) return;
+      const viewBtn = e.target.closest('[data-view-user]');
+      const statusBtn = e.target.closest('[data-toggle-user-status]');
       try {
-        await api(`/users/${btn.dataset.toggleUserStatus}/status`, { method: 'PATCH', auth: true });
-        toast('Đã cập nhật trạng thái tài khoản', 'success');
-        loadAdminUsers();
+        if (viewBtn) {
+          await openAdminUserDetail(viewBtn.dataset.viewUser);
+        } else if (statusBtn) {
+          await api(`/users/${statusBtn.dataset.toggleUserStatus}/status`, { method: 'PATCH', auth: true });
+          toast('Đã cập nhật trạng thái tài khoản', 'success');
+          loadAdminUsers();
+        }
       } catch (err) {
         toast(err.message, 'error');
       }

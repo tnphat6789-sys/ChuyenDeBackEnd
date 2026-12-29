@@ -442,6 +442,29 @@ const swaggerDocument = {
         responses: { 200: { description: 'Upload thành công' } },
       },
     },
+    '/api/san-pham/{id}/hinh-anh': {
+      delete: {
+        tags: ['SanPham'],
+        summary: 'Xóa một hình ảnh khỏi sản phẩm và thư mục uploads (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['imagePath'],
+                properties: {
+                  imagePath: { type: 'string', example: '/uploads/1797900018700-meobeo.jpg' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Xóa hình ảnh thành công' } },
+      },
+    },
     '/api/gio-hang': {
       get: { tags: ['GioHang'], summary: 'Xem giỏ hàng', security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
       post: {
@@ -531,6 +554,44 @@ const swaggerDocument = {
         summary: 'Thêm đánh giá sản phẩm',
         security: [{ bearerAuth: [] }],
         responses: { 201: { description: 'Created' } },
+      },
+    },
+    '/api/danh-gia/admin': {
+      get: {
+        tags: ['DanhGia'],
+        summary: 'Danh sách toàn bộ đánh giá gồm cả đã ẩn (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id_san_pham', in: 'query', schema: { type: 'integer' } },
+          { name: 'so_sao', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+          { name: 'trang_thai', in: 'query', schema: { type: 'boolean' } },
+          { name: 'search', in: 'query', schema: { type: 'string' } },
+          { name: 'sort', in: 'query', schema: { type: 'string', example: '-createdAt' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', default: 1 } },
+          { name: 'limit', in: 'query', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Danh sách đánh giá cho Admin' } },
+      },
+    },
+    '/api/danh-gia/{id}/trang-thai': {
+      patch: {
+        tags: ['DanhGia'],
+        summary: 'Ẩn / hiện đánh giá và tự tính lại điểm trung bình sản phẩm (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  trang_thai: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Cập nhật trạng thái đánh giá thành công' } },
       },
     },
     '/api/danh-gia/san-pham/{id_san_pham}': {

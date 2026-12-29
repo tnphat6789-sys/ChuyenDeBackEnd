@@ -20,6 +20,7 @@ router.post(
   upload.array('hinh_anh', 5),
   sanPhamController.uploadProductImages
 );
+router.delete('/:id/hinh-anh', protect, authorize('admin'), sanPhamController.deleteProductImage);
 router.patch('/:id/ton-kho', protect, authorize('admin'), sanPhamController.updateStock);
 router.patch('/:id/noi-bat', protect, authorize('admin'), sanPhamController.toggleFeatured);
 

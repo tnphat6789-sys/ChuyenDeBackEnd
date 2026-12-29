@@ -64,6 +64,72 @@ exports.getReviews = asyncHandler(async (req, res) => {
   });
 });
 
+exports.getAdminReviews = asyncHandler(async (req, res) => {
+  const {
+    id_san_pham,
+    so_sao,
+    trang_thai,
+    search = '',
+    sort = '-createdAt',
+    page = 1,
+    limit = 20,
+  } = req.query;
+
+  const filter = {};
+  if (id_san_pham) filter.id_san_pham = Number(id_san_pham);
+  if (so_sao) filter.so_sao = Number(so_sao);
+  if (trang_thai !== undefined && trang_thai !== '') {
+    filter.trang_thai = trang_thai === 'true' || trang_thai === true;
+  }
+  if (search.trim()) {
+    filter.binh_luan = new RegExp(search.trim(), 'i');
+  }
+
+  const pageNum = Math.max(1, Number(page) || 1);
+  const limitNum = Math.min(100, Math.max(1, Number(limit) || 20));
+  const skip = (pageNum - 1) * limitNum;
+
+  const [reviews, total] = await Promise.all([
+    DanhGiaSanPham.find(filter)
+      .populate('id_user', '_id ho_ten email anh_dai_dien')
+      .populate('id_san_pham', '_id ten')
+      .sort(sort)
+      .skip(skip)
+      .limit(limitNum),
+    DanhGiaSanPham.countDocuments(filter),
+  ]);
+
+  res.json({
+    success: true,
+    data: reviews,
+    pagination: {
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.ceil(total / limitNum),
+    },
+  });
+});
+
+exports.toggleReviewStatus = asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (Number.isNaN(id)) throw new BadRequestError('ID đánh giá không hợp lệ');
+
+  const review = await DanhGiaSanPham.findById(id);
+  if (!review) throw new NotFoundError('Không tìm thấy đánh giá');
+
+  review.trang_thai =
+    req.body.trang_thai !== undefined ? Boolean(req.body.trang_thai) : !review.trang_thai;
+  await review.save();
+  await recalculateProductRating(review.id_san_pham);
+
+  res.json({
+    success: true,
+    message: `Đã ${review.trang_thai ? 'hiển thị' : 'ẩn'} đánh giá thành công`,
+    data: review,
+  });
+});
+
 exports.getReviewsByProduct = asyncHandler(async (req, res) => {
   const id_san_pham = Number(req.params.id_san_pham);
   if (Number.isNaN(id_san_pham)) throw new BadRequestError('ID sản phẩm không hợp lệ');

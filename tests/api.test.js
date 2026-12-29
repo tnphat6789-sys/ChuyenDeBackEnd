@@ -255,3 +255,128 @@ test('7. All 5 Statistics APIs (countDocuments + Aggregation)', async () => {
     assert.equal(res.data.success, true);
   }
 });
+
+test('8. Admin enhancements: review moderation, delete product image, order status guard', async () => {
+  // Customer cannot access /api/danh-gia/admin
+  const custAdminRev = await request('GET', '/api/danh-gia/admin', null, customerToken);
+  assert.equal(custAdminRev.status, 403);
+
+  // Create temp product + upload image + delete image
+  const prodRes = await request(
+    'POST',
+    '/api/san-pham',
+    {
+      ten: 'Sản Phẩm Test Admin',
+      gia: 1200000,
+      so_luong_ton: 5,
+      id_danh_muc: 1,
+      id_thuong_hieu: 1,
+      id_chat_lieu: 1,
+      ds_id_mau_sac: [1],
+      chieu_dai_cm: 100,
+      chieu_rong_cm: 50,
+      chieu_cao_cm: 75,
+    },
+    adminToken
+  );
+  assert.equal(prodRes.status, 201);
+  const tempProdId = prodRes.data.data._id;
+
+  const pngBytes = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64'
+  );
+  const form = new FormData();
+  form.append('hinh_anh', new Blob([pngBytes], { type: 'image/png' }), 'admin-del-test.png');
+  const uploadRes = await request('POST', `/api/san-pham/${tempProdId}/upload`, form, adminToken);
+  assert.equal(uploadRes.status, 200);
+  const imgPath = uploadRes.data.data.hinh_anh_moi[0];
+  const absImgPath = path.join(process.cwd(), imgPath.replace(/^\/+/, ''));
+  assert.equal(fs.existsSync(absImgPath), true);
+
+  const delImgRes = await request(
+    'DELETE',
+    `/api/san-pham/${tempProdId}/hinh-anh`,
+    { imagePath: imgPath },
+    adminToken
+  );
+  assert.equal(delImgRes.status, 200);
+  assert.equal(delImgRes.data.data.tat_ca_hinh_anh.length, 0);
+  assert.equal(fs.existsSync(absImgPath), false);
+
+  // Create review -> admin hides it -> rating drops to 0 -> admin shows it -> rating restored
+  const revRes = await request(
+    'POST',
+    '/api/danh-gia',
+    { id_san_pham: tempProdId, so_sao: 4, binh_luan: 'Test ẩn hiện đánh giá' },
+    customerToken
+  );
+  assert.equal(revRes.status, 201);
+  const tempRevId = revRes.data.data._id;
+
+  const hideRev = await request('PATCH', `/api/danh-gia/${tempRevId}/trang-thai`, {}, adminToken);
+  assert.equal(hideRev.status, 200);
+  assert.equal(hideRev.data.data.trang_thai, false);
+
+  const listHidden = await request('GET', '/api/danh-gia/admin?trang_thai=false', null, adminToken);
+  assert.equal(listHidden.status, 200);
+  assert.ok(listHidden.data.data.some((r) => r._id === tempRevId));
+
+  const prodAfterHide = await request('GET', `/api/san-pham/${tempProdId}`);
+  assert.equal(prodAfterHide.data.data.so_luot_danh_gia, 0);
+  assert.equal(prodAfterHide.data.data.diem_danh_gia_tb, 0);
+
+  const showRev = await request('PATCH', `/api/danh-gia/${tempRevId}/trang-thai`, { trang_thai: true }, adminToken);
+  assert.equal(showRev.status, 200);
+  const prodAfterShow = await request('GET', `/api/san-pham/${tempProdId}`);
+  assert.equal(prodAfterShow.data.data.so_luot_danh_gia, 1);
+  assert.equal(prodAfterShow.data.data.diem_danh_gia_tb, 4);
+
+  // Order transition guard: cannot step backward from dang_giao -> cho_xac_nhan or out of hoan_thanh
+  await request('DELETE', '/api/gio-hang', null, customerToken);
+  await request('POST', '/api/gio-hang', { id_san_pham: tempProdId, id_mau_sac: 1, so_luong: 1 }, customerToken);
+  const ordRes = await request('POST', '/api/don-hang', { phuong_thuc_thanh_toan: 'COD' }, customerToken);
+  assert.equal(ordRes.status, 201);
+  const tempOrderId = ordRes.data.data._id;
+
+  const detailRes = await request('GET', `/api/don-hang/${tempOrderId}`, null, adminToken);
+  assert.equal(detailRes.status, 200);
+  assert.equal(detailRes.data.data.chi_tiet_don_hang[0].id_mau_sac._id, 1);
+
+  const toShipping = await request(
+    'PATCH',
+    `/api/don-hang/${tempOrderId}/trang-thai`,
+    { trang_thai: 'dang_giao' },
+    adminToken
+  );
+  assert.equal(toShipping.status, 200);
+
+  const badBack = await request(
+    'PATCH',
+    `/api/don-hang/${tempOrderId}/trang-thai`,
+    { trang_thai: 'cho_xac_nhan' },
+    adminToken
+  );
+  assert.equal(badBack.status, 400);
+
+  const toDone = await request(
+    'PATCH',
+    `/api/don-hang/${tempOrderId}/trang-thai`,
+    { trang_thai: 'hoan_thanh' },
+    adminToken
+  );
+  assert.equal(toDone.status, 200);
+
+  const badFromDone = await request(
+    'PATCH',
+    `/api/don-hang/${tempOrderId}/trang-thai`,
+    { trang_thai: 'da_huy' },
+    adminToken
+  );
+  assert.equal(badFromDone.status, 400);
+
+  // Cleanup
+  await request('DELETE', `/api/danh-gia/${tempRevId}`, null, adminToken);
+  await request('DELETE', `/api/san-pham/${tempProdId}`, null, adminToken);
+  await mongoose.model('DonHang').findByIdAndDelete(tempOrderId);
+});
